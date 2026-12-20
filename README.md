@@ -19,7 +19,21 @@ As duas VMs foram configuradas no VirtualBox em rede **host-only** (`vboxnet0`, 
 
 ---
 
-## 2. Wordlists
+## 2. Reconhecimento com Nmap
+
+Antes de qualquer ataque, é preciso descobrir **quais serviços estão rodando** no alvo. O `nmap` com `-sV` faz a varredura de portas e identifica a versão de cada serviço:
+
+```bash
+nmap -sV IP_ALVO
+```
+
+![Varredura de portas com Nmap](images/00-nmap.png)
+
+A varredura revela os serviços que serão alvo da força bruta — **21/ftp** (vsftpd 2.3.4), **80/http** (Apache, onde roda o DVWA) e **139/445** (Samba/SMB) — além de vários outros serviços vulneráveis típicos do Metasploitable 2. É esse mapeamento que orienta as próximas etapas.
+
+---
+
+## 3. Wordlists
 
 Para os testes foram criadas wordlists simples com usuários e senhas comuns:
 
@@ -32,7 +46,7 @@ As wordlists usadas estão na pasta [`/wordlists`](wordlists).
 
 ---
 
-## 3. Força bruta em FTP
+## 4. Força bruta em FTP
 
 O comando abaixo usa as wordlists criadas para realizar força bruta no módulo **FTP**, com 6 tentativas simultâneas (`-t 6`):
 
@@ -58,7 +72,7 @@ O `230 Login successful` e a possibilidade de executar comandos (`ls`, `pwd`) co
 
 ---
 
-## 4. Força bruta em formulário web (DVWA)
+## 5. Força bruta em formulário web (DVWA)
 
 Agora as mesmas wordlists são usadas contra o formulário de login do **DVWA**, via HTTP. O comando identifica a página (`/dvwa/login.php`), indica os campos a serem preenchidos e especifica a mensagem de falha (`Login failed`) para o Medusa distinguir sucesso de erro:
 
@@ -79,11 +93,11 @@ O acesso à página inicial do DVWA ("Welcome to Damn Vulnerable Web Application
 
 ---
 
-## 5. Password spraying em SMB com enumeração de usuários
+## 6. Password spraying em SMB com enumeração de usuários
 
 O **SMB** é um protocolo de compartilhamento de recursos entre máquinas em rede interna.
 
-### 5.1 Enumeração com enum4linux
+### 6.1 Enumeração com enum4linux
 
 Primeiro, o `enum4linux` é usado para identificar usuários e dados da porta SMB:
 
@@ -95,7 +109,7 @@ A ferramenta mostra, por exemplo, os **user IDs** registrados e o **RID** de cad
 enum4linux -a IP_ALVO | tee enum.txt
 ```
 
-### 5.2 Password spraying
+### 6.2 Password spraying
 
 Com os usuários descobertos, realiza-se o **password spraying**: em vez de testar várias senhas em um único usuário, testa-se a **mesma senha em vários usuários diferentes** (evitando o bloqueio por excesso de tentativas). Aqui com 2 tarefas por host (`-t 2`):
 
@@ -117,7 +131,7 @@ O retorno lista os compartilhamentos e informações de versão, confirmando o l
 
 ---
 
-## 6. Recomendações de mitigação
+## 7. Recomendações de mitigação
 
 Os ataques demonstrados só funcionam por causa de más práticas comuns. As principais medidas de prevenção:
 
@@ -128,6 +142,6 @@ Os ataques demonstrados só funcionam por causa de más práticas comuns. As pri
 
 ---
 
-## 7. Conclusão
+## 8. Conclusão
 
 O laboratório demonstrou, de ponta a ponta, como um atacante enumera serviços e realiza força bruta e password spraying contra FTP, um formulário web (DVWA) e SMB, validando cada acesso obtido. Mais importante, evidencia por que senhas fracas e serviços expostos são um risco real — e como medidas simples (senhas fortes, lockout, MFA e redução da superfície de ataque) neutralizam esses ataques.
