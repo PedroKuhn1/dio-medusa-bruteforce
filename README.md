@@ -4,8 +4,6 @@ Projeto prático do desafio da **DIO**: simular ataques de força bruta com o **
 
 > ⚠️ **Aviso:** todos os testes foram feitos em um laboratório isolado, em máquinas virtuais de minha propriedade. Força bruta contra sistemas de terceiros sem autorização é crime. Este material é exclusivamente educacional.
 
----
-
 ## 1. Ambiente
 
 | Máquina | Papel | Observação |
@@ -16,8 +14,6 @@ Projeto prático do desafio da **DIO**: simular ataques de força bruta com o **
 As duas VMs foram configuradas no VirtualBox em rede **host-only** (`vboxnet0`, faixa `192.168.56.0/24`). Assim elas se comunicam entre si, mas ficam **isoladas** — nenhum terceiro acessa as máquinas sem estar na mesma rede, e o alvo vulnerável nunca fica exposto à internet.
 
 > Nos comandos abaixo, `IP_ALVO` corresponde a `192.168.56.101` (o Metasploitable 2).
-
----
 
 ## 2. Reconhecimento com Nmap
 
@@ -31,8 +27,6 @@ nmap -sV IP_ALVO
 
 A varredura revela os serviços que serão alvo da força bruta — **21/ftp** (vsftpd 2.3.4), **80/http** (Apache, onde roda o DVWA) e **139/445** (Samba/SMB) — além de vários outros serviços vulneráveis típicos do Metasploitable 2. É esse mapeamento que orienta as próximas etapas.
 
----
-
 ## 3. Wordlists
 
 Para os testes foram criadas wordlists simples com usuários e senhas comuns:
@@ -43,8 +37,6 @@ echo -e "123456\npassword\nqwerty\nmsfadmin" > pass.txt
 ```
 
 As wordlists usadas estão na pasta [`/wordlists`](wordlists).
-
----
 
 ## 4. Força bruta em FTP
 
@@ -70,8 +62,6 @@ ftp IP_ALVO
 
 O `230 Login successful` e a possibilidade de executar comandos (`ls`, `pwd`) confirmam o acesso real ao servidor.
 
----
-
 ## 5. Força bruta em formulário web (DVWA)
 
 Agora as mesmas wordlists são usadas contra o formulário de login do **DVWA**, via HTTP. O comando identifica a página (`/dvwa/login.php`), indica os campos a serem preenchidos e especifica a mensagem de falha (`Login failed`) para o Medusa distinguir sucesso de erro:
@@ -91,8 +81,6 @@ medusa -h IP_ALVO -U users.txt -P pass.txt -M http \
 
 O acesso à página inicial do DVWA ("Welcome to Damn Vulnerable Web Application!") confirma que a credencial funciona.
 
----
-
 ## 6. Password spraying em SMB com enumeração de usuários
 
 O **SMB** é um protocolo de compartilhamento de recursos entre máquinas em rede interna.
@@ -111,7 +99,14 @@ enum4linux -a IP_ALVO | tee enum.txt
 
 ### 6.2 Password spraying
 
-Com os usuários descobertos, realiza-se o **password spraying**: em vez de testar várias senhas em um único usuário, testa-se a **mesma senha em vários usuários diferentes** (evitando o bloqueio por excesso de tentativas). Aqui com 2 tarefas por host (`-t 2`):
+Com os usuários descobertos, criam-se novas wordlists específicas para o SMB:
+
+```bash
+echo -e "user\nmsfadmin\nservice" > smb_users.txt
+echo -e "password\n123456\nWelcome123\nmsfadmin" > senhas_spray.txt
+```
+
+Em seguida, realiza-se o **password spraying**: em vez de testar várias senhas em um único usuário, testa-se a **mesma senha em vários usuários diferentes** (evitando o bloqueio por excesso de tentativas). Aqui com 2 tarefas por host (`-t 2`):
 
 ```bash
 medusa -h IP_ALVO -U smb_users.txt -P senhas_spray.txt -M smbnt -t 2 -T 50
@@ -129,8 +124,6 @@ smbclient -L IP_ALVO -U usuario
 
 O retorno lista os compartilhamentos e informações de versão, confirmando o login bem-sucedido.
 
----
-
 ## 7. Recomendações de mitigação
 
 Os ataques demonstrados só funcionam por causa de más práticas comuns. As principais medidas de prevenção:
@@ -139,8 +132,6 @@ Os ataques demonstrados só funcionam por causa de más práticas comuns. As pri
 2. **Bloqueio após tentativas falhas** — políticas de *lockout* e ferramentas como `fail2ban` barram o atacante depois de poucas tentativas, derrubando tanto a força bruta quanto o password spraying.
 3. **Autenticação multifator (MFA)** — mesmo com a senha correta, o acesso é barrado sem o segundo fator.
 4. **Reduzir a superfície de ataque** — manter os serviços e protocolos atualizados e fechar/desativar portas e serviços que não estão em uso (ex.: FTP e Telnet em texto puro).
-
----
 
 ## 8. Conclusão
 
